@@ -15,8 +15,8 @@ DELETE ends a session; no server-sent streams), or `-stdio`.
 
 Part of [9space](https://github.com/9space-os/9space): it lives in `tools/mcp`
 (`MCP_DIR` of `dist/paths.env`). The tree uses it for its guests:
-`tree/scripts/guest/mcp-guest.sh` builds it, boots a QEMU guest that runs it, and
-`tree/scripts/guest/mcp.py` runs commands and reads files there over HTTP (one
+`tree/sys/src/build/host/guest/mcp-guest.sh` builds it, boots a QEMU guest that runs it, and
+`tree/sys/src/build/host/guest/mcp.py` runs commands and reads files there over HTTP (one
 request each, instead of typing on the serial line). It is not on the install CD.
 
 ## Build
@@ -76,7 +76,7 @@ the machine:
   refusal. The tool `reload_deny` reads the file again after the user changed
   it (on an error the old rules stay); the tools themselves cannot change it
   (`write` and `edit` refuse it, `rc` a command that names it). From the
-  host: `scripts/guest/mcp.py reload` (the tree's).
+  host: `sys/src/build/host/guest/mcp.py reload` (the tree's).
 
 What it does not stop: a host-owner process can still reach other host-owner
 processes (their `/proc/n/mem`, `ctl`), and through one that still has the

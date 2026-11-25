@@ -1,5 +1,5 @@
 #!/bin/bash
-# 9front-mcp in a 9front guest (the tree's scripts/guest/boot-cli.sh, TREE, as
+# 9front-mcp in a 9front guest (the tree's sys/src/build/host/guest/boot-cli.sh, TREE, as
 # toolchain/go's tests do), reached from the host over HTTP: a second NIC whose
 # QEMU user network forwards 127.0.0.1:$PORT to the guest's port 8090.
 # Checks the protocol and each tool with curl; CLAUDE=1 then also lets Claude
@@ -23,7 +23,7 @@ cd "$PLAN9"
 # its own process group, so that it goes as a whole (QEMU, ufs)
 objtype=$A HOLD=1 SMP=2 UFS_EXTRA=$T/extra \
 	QEMU_EXTRA="-netdev user,id=net1,net=10.0.3.0/24,hostfwd=tcp:127.0.0.1:$PORT-10.0.3.15:8090 -device e1000,netdev=net1" \
-	setsid bash scripts/guest/boot-cli.sh \
+	setsid bash sys/src/build/host/guest/boot-cli.sh \
 	"bind -a '#l1' /net; ip/ipconfig ether /net/ether1 10.0.3.15 255.255.255.0" \
 	"cat /net/ipselftab | grep 10.0.3" \
 	"mkdir -p /tmp/mcp; /tests/9front-mcp -http tcp!*!8090 -token $TOKEN -dir /tmp/mcp -deny /tests/deny -v >[2]/tmp/mcp.log &" \
