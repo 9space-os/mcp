@@ -1,0 +1,78 @@
+#!/usr/bin/env python3
+"""
+mcp-rc: one command line in rc on a 9front system, through its 9front-mcp over
+HTTP, with no agent in between: an example of a client of the server, and a
+way to run a command on a test machine from a Linux script.
+
+It sends initialize, notifications/initialized and one tools/call of the rc
+tool (MCP's streamable HTTP: a POST each, the session in Mcp-Session-Id), then
+prints the tool's text. The exit status is 1 when the tool reports an error
+(the command failed, or the deny list refused it), 2 for a usage or
+connection error.
+
+The token comes from -tokenfile, else $MCPTOKEN.
+
+usage: mcp-rc -url http://host:8090/mcp [-tokenfile f] [-dir d] [-timeout s] 'command'
+   e.g. MCPTOKEN=... scripts/mcp-rc -url http://9front-host:8090/mcp 'ps | grep Broken'
+"""
+import argparse, json, os, sys, urllib.error, urllib.request
+
+p = argparse.ArgumentParser(prog='mcp-rc', description='one rc command through 9front-mcp')
+p.add_argument('-url', required=True, help="the server's endpoint, http://host:8090/mcp")
+p.add_argument('-tokenfile', help='a file holding the token (else $MCPTOKEN)')
+p.add_argument('-dir', help="directory to run in (the server's -dir by default)")
+p.add_argument('-timeout', type=int, help='seconds before the command is killed (server: 120, at most 600)')
+p.add_argument('command', help='the rc command line')
+a = p.parse_args()
+
+if a.tokenfile:
+	token = open(a.tokenfile).read().strip()
+else:
+	token = os.environ.get('MCPTOKEN', '')
+if not token:
+	sys.exit('mcp-rc: no token (-tokenfile or $MCPTOKEN)')
+
+session = None
+
+def post(body):
+	"""one JSON-RPC message; the answer (None for a notification)"""
+	global session
+	h = {'Content-Type': 'application/json',
+		'Accept': 'application/json, text/event-stream',
+		'Authorization': 'Bearer ' + token}
+	if session:
+		h['Mcp-Session-Id'] = session
+	req = urllib.request.Request(a.url, json.dumps(body).encode(), h)
+	with urllib.request.urlopen(req, timeout=(a.timeout or 120) + 30) as r:
+		session = r.headers.get('Mcp-Session-Id') or session
+		text = r.read().decode()
+	# an event stream carries the answer on its data: line
+	for line in text.splitlines():
+		if line.startswith('data:'):
+			text = line[5:]
+	return json.loads(text) if text.strip() else None
+
+args = {'command': a.command}
+if a.dir:
+	args['dir'] = a.dir
+if a.timeout:
+	args['timeout'] = a.timeout
+try:
+	post({'jsonrpc': '2.0', 'id': 1, 'method': 'initialize', 'params': {
+		'protocolVersion': '2025-06-18', 'capabilities': {},
+		'clientInfo': {'name': 'mcp-rc', 'version': '1'}}})
+	post({'jsonrpc': '2.0', 'method': 'notifications/initialized'})
+	r = post({'jsonrpc': '2.0', 'id': 2, 'method': 'tools/call',
+		'params': {'name': 'rc', 'arguments': args}})
+except (urllib.error.URLError, OSError, ValueError) as e:
+	print('mcp-rc: %s: %s' % (a.url, e), file=sys.stderr)
+	sys.exit(2)
+
+if 'error' in r:
+	print('mcp-rc: %s' % r['error'].get('message', r['error']), file=sys.stderr)
+	sys.exit(2)
+res = r.get('result', {})
+for c in res.get('content', []):
+	if c.get('type') == 'text':
+		print(c['text'])
+sys.exit(1 if res.get('isError') else 0)

@@ -51,6 +51,16 @@ By hand:
     claude mcp add --transport http 9front http://9front-host:8090/mcp --header "Authorization: Bearer $MCPTOKEN"
     claude --tools "" --allowedTools mcp__9front
 
+Without an agent: `scripts/mcp-rc` is an example of a client of the server
+(Python, no modules beyond the standard library). It runs one command line in rc
+and prints its output, e.g. from a test script on the Linux side:
+
+    MCPTOKEN=... scripts/mcp-rc -url http://9front-host:8090/mcp 'ps | grep Broken'
+
+`-tokenfile f` reads the token from a file, `-dir` and `-timeout` are the rc
+tool's arguments. It exits 1 when the tool reports an error (the command failed,
+or the deny list refused it), 2 when the server cannot be reached.
+
 ## Safety
 
 The `rc` tool runs any command, as the user who started the server (on a
