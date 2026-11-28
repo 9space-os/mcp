@@ -21,9 +21,9 @@ request each, instead of typing on the serial line). It is not on the install CD
 
 ## Build
 
-    GOOS=plan9 GOARCH=amd64 ../../toolchain/go/go/bin/go build -o 9front-mcp .    # 386, arm64 too
+    GOOS=plan9 GOARCH=amd64 ../../toolchain/go/go/bin/go build -o 9front-mcp .    # 386, arm64, riscv64 too
 
-That is 9space's Go (`GO_DIR`, `toolchain/go`), which also does arm64; any Go
+That is 9space's Go (`GO_DIR`, `toolchain/go`), which also does arm64 and riscv64; any Go
 that has plan9/amd64 builds it as well.
 
 ## On 9front
