@@ -4,7 +4,7 @@
 # QEMU user network forwards 127.0.0.1:$PORT to the guest's port 8090.
 # Checks the protocol and each tool with curl; CLAUDE=1 then also lets Claude
 # Code work in the guest through it (scripts/claude-9front).
-# usage: [objtype=amd64|386] [PORT=18091] [CLAUDE=1] scripts/guest-test.sh
+# usage: [objtype=amd64|386|riscv64] [PORT=18091] [CLAUDE=1] scripts/guest-test.sh
 set -e
 TOP=$(cd "$(dirname "$0")/.." && pwd)
 . "$TOP/scripts/9space-paths.sh"	# TREE, GO_DIR, CLI_DIR, ... (the distribution's paths.env)
@@ -19,10 +19,13 @@ mkdir -p "$T/extra/tests"
 GOOS=plan9 GOARCH=$A CGO_ENABLED=0 GOCACHE=$TOP/build/gocache "$GO" build -o "$T/extra/tests/9front-mcp" "$TOP"
 cp "$TOP/deny.example" "$T/extra/tests/deny"
 
+# the second NIC: riscv64 virt has virtio 1.0 only (ethervirtio10.c)
+nic=e1000
+[ "$A" != riscv64 ] || nic=virtio-net-pci,disable-legacy=on
 cd "$PLAN9"
 # its own process group, so that it goes as a whole (QEMU, ufs)
 objtype=$A HOLD=1 SMP=2 UFS_EXTRA=$T/extra \
-	QEMU_EXTRA="-netdev user,id=net1,net=10.0.3.0/24,hostfwd=tcp:127.0.0.1:$PORT-10.0.3.15:8090 -device e1000,netdev=net1" \
+	QEMU_EXTRA="-netdev user,id=net1,net=10.0.3.0/24,hostfwd=tcp:127.0.0.1:$PORT-10.0.3.15:8090 -device $nic,netdev=net1" \
 	setsid bash sys/src/build/host/guest/boot-cli.sh \
 	"bind -a '#l1' /net; ip/ipconfig ether /net/ether1 10.0.3.15 255.255.255.0" \
 	"cat /net/ipselftab | grep 10.0.3" \
