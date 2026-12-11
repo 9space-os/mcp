@@ -3,6 +3,7 @@ package rcexec
 import (
 	"context"
 	"errors"
+	"os/exec"
 	"strings"
 	"testing"
 	"time"
@@ -48,6 +49,22 @@ func TestRunTimeoutKillsGroup(t *testing.T) {
 	go func() { time.Sleep(200 * time.Millisecond); cancel() }()
 	if _, err := Run(ctx, Cmd{Shell: "/bin/sh", Script: "sleep 30"}); !errors.Is(err, ErrCancelled) {
 		t.Fatalf("cancel: %v", err)
+	}
+}
+
+// A program left in the background outside the group (rc's & on Plan 9;
+// setsid here) holds the output open; Run returns at the shell's exit.
+func TestRunBackgroundOutsideGroup(t *testing.T) {
+	if _, err := exec.LookPath("setsid"); err != nil {
+		t.Skip("no setsid")
+	}
+	start := time.Now()
+	r, err := Run(context.Background(), Cmd{Shell: "/bin/sh", Script: "echo a; setsid sleep 5 & echo b"})
+	if err != nil || r.Output != "a\nb\n" {
+		t.Fatalf("Run: %q %v", r.Output, err)
+	}
+	if d := time.Since(start); d > 3*time.Second {
+		t.Fatalf("Run took %v: it waited for the background program", d)
 	}
 }
 

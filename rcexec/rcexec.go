@@ -15,7 +15,6 @@ import (
 	"os"
 	"os/exec"
 	"strings"
-	"sync"
 	"time"
 )
 
@@ -42,8 +41,13 @@ type Result struct {
 	Status string
 }
 
-// Run runs c and waits for it. A program left in the background keeps the
-// output open: Run stops waiting for it 5 seconds after the shell exits.
+// Run runs c and waits for it. The output goes to a temporary file, not to
+// a pipe: a program the command leaves in the background holds a pipe open
+// past the shell's exit, and on Plan 9 nothing ends a read on it (closing
+// the descriptor does not; os/exec's WaitDelay waits for the read all the
+// same), while rc's & gives such a program a note group of its own, which a
+// timeout does not kill. So Run returns when the shell has exited, with what
+// was written until then.
 // When the timeout or the context ends the run, the error is ErrTimeout or
 // ErrCancelled and Result holds what came until then.
 func Run(ctx context.Context, c Cmd) (Result, error) {
@@ -56,11 +60,16 @@ func Run(ctx context.Context, c Cmd) (Result, error) {
 		ctx, cancel = context.WithTimeout(ctx, c.Timeout)
 		defer cancel()
 	}
+	out, err := os.CreateTemp("", "rcexec")
+	if err != nil {
+		return Result{}, err
+	}
+	defer os.Remove(out.Name())
+	defer out.Close()
 	cmd := exec.CommandContext(ctx, shell, "-c", c.Script)
 	cmd.Dir = c.Dir
-	var out capBuffer
-	cmd.Stdout = &out
-	cmd.Stderr = &out
+	cmd.Stdout = out
+	cmd.Stderr = out
 	newGroup(cmd)
 	if len(c.Env) > 0 {
 		if cmd.Env == nil {
@@ -69,9 +78,10 @@ func Run(ctx context.Context, c Cmd) (Result, error) {
 		cmd.Env = append(cmd.Env, c.Env...)
 	}
 	cmd.Cancel = func() error { return killGroup(cmd) }
+	// when the group's note does not end the shell, Kill does
 	cmd.WaitDelay = 5 * time.Second
-	err := cmd.Run()
-	r := Result{Output: out.String()}
+	err = cmd.Run()
+	r := Result{Output: capped(out)}
 	switch ctx.Err() {
 	case context.DeadlineExceeded:
 		return r, ErrTimeout
@@ -82,7 +92,7 @@ func Run(ctx context.Context, c Cmd) (Result, error) {
 		var ee *exec.ExitError
 		if errors.As(err, &ee) {
 			r.Status = exitStatus(ee)
-		} else if !errors.Is(err, exec.ErrWaitDelay) {
+		} else {
 			return r, err
 		}
 	}
@@ -102,41 +112,24 @@ func Unquote(s string) string {
 	return s
 }
 
-// capBuffer keeps the first and the last 256 KB of what is written to it.
-type capBuffer struct {
-	mu    sync.Mutex
-	head  []byte
-	tail  []byte
-	total int
-}
-
 const capHalf = 256 << 10
 
-func (b *capBuffer) Write(p []byte) (int, error) {
-	b.mu.Lock()
-	defer b.mu.Unlock()
-	n0 := len(p)
-	b.total += n0
-	if n := capHalf - len(b.head); n > 0 {
-		k := min(n, len(p))
-		b.head = append(b.head, p[:k]...)
-		p = p[k:]
+// capped is what f holds now (a program left in the background may write
+// on), with the middle cut out past 2*capHalf.
+func capped(f *os.File) string {
+	st, err := f.Stat()
+	if err != nil {
+		return ""
 	}
-	if len(p) > 0 {
-		b.tail = append(b.tail, p...)
-		if len(b.tail) > capHalf {
-			b.tail = append(b.tail[:0:0], b.tail[len(b.tail)-capHalf:]...)
-		}
+	size := st.Size()
+	if size <= 2*capHalf {
+		b := make([]byte, size)
+		n, _ := f.ReadAt(b, 0)
+		return string(b[:n])
 	}
-	return n0, nil
-}
-
-func (b *capBuffer) String() string {
-	b.mu.Lock()
-	defer b.mu.Unlock()
-	cut := b.total - len(b.head) - len(b.tail)
-	if cut > 0 {
-		return fmt.Sprintf("%s\n[... %d bytes cut ...]\n%s", b.head, cut, b.tail)
-	}
-	return string(b.head) + string(b.tail)
+	head := make([]byte, capHalf)
+	tail := make([]byte, capHalf)
+	n, _ := f.ReadAt(head, 0)
+	m, _ := f.ReadAt(tail, size-capHalf)
+	return fmt.Sprintf("%s\n[... %d bytes cut ...]\n%s", head[:n], size-2*capHalf, tail[:m])
 }
