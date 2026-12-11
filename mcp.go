@@ -12,6 +12,8 @@ import (
 	"fmt"
 	"log"
 	"sync"
+
+	"9front-mcp/plan9guide"
 )
 
 const serverName = "9front-mcp"
@@ -21,16 +23,13 @@ const serverVersion = "0.1"
 // version when it is one of these, else the newest.
 var protocolVersions = []string{"2025-11-25", "2025-06-18", "2025-03-26", "2024-11-05"}
 
+// instructions: plan9guide's, then what is particular to this server and its tools.
 const instructions = `These tools work on a 9front (Plan 9) system, not on the machine Claude Code runs on.
-- rc runs a command in rc(1), Plan 9's shell: no bash, no sh syntax. if(...) and for(i in ...) take
-  braces, quoting is '...' only ('' inside is a quote), $status is a string ('' is success),
-  >[2=1] sends stderr to stdout, ` + "`" + `{cmd} substitutes. Each call is a fresh rc in its own
-  name space and note group: cd, bind and variables do not carry over; use the dir argument.
-- The tools there are Plan 9's: mk not make, walk instead of find, grep has no -r (use the
-  grep tool), ls -l, cat, sed, awk, 6c/8c/7c or gcc where installed, git (9front's git/).
+` + plan9guide.Text + `
+- rc runs a command line; each call is a fresh rc in its own name space and note group: cd, bind
+  and variables do not carry over; use the dir argument.
 - Use read, edit and write for files, glob and grep to search, not cat/sed/grep in rc.
-- Synthetic files (/dev, /proc, /net, /srv, /env) can block on read; glob and grep skip them
-  unless they are the path given.`
+- glob and grep skip the synthetic files unless they are the path given.`
 
 type rpcMessage struct {
 	JSONRPC string          `json:"jsonrpc"`

@@ -1,6 +1,6 @@
 package main
 
-// rc and tokenize(2) quoting
+// tokenize(2) quoting (rc's: rcexec.Quote)
 
 import "strings"
 
@@ -41,15 +41,4 @@ func tokenize(s string) []string {
 		f = append(f, cur.String())
 	}
 	return f
-}
-
-func rcQuote(s string) string {
-	return "'" + strings.ReplaceAll(s, "'", "''") + "'"
-}
-
-func unquote(s string) string {
-	if len(s) >= 2 && s[0] == '\'' && s[len(s)-1] == '\'' {
-		return strings.ReplaceAll(s[1:len(s)-1], "''", "'")
-	}
-	return s
 }

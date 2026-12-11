@@ -86,12 +86,6 @@ func TestTokenize(t *testing.T) {
 			t.Errorf("tokenize(%q) = %q, want %q", in, got, want)
 		}
 	}
-	if got := rcQuote("it's"); got != "'it''s'" {
-		t.Errorf("rcQuote: %s", got)
-	}
-	if got := unquote("'rm 269: x ''/y'''"); got != "rm 269: x '/y'" {
-		t.Errorf("unquote: %s", got)
-	}
 }
 
 // a deny file of rules, loaded into d; its path

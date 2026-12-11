@@ -21,6 +21,8 @@ import (
 	"strings"
 	"sync"
 	"time"
+
+	"9front-mcp/rcexec"
 )
 
 type Config struct {
@@ -80,7 +82,7 @@ func main() {
 		log.Fatalf("-dir %s: not a directory", cfg.Dir)
 	}
 	if cfg.Shell == "" {
-		cfg.Shell = defaultShell
+		cfg.Shell = rcexec.DefaultShell
 		if _, err := exec.LookPath(cfg.Shell); err != nil {
 			cfg.Shell = "/bin/sh"
 		}
