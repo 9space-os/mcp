@@ -19,6 +19,15 @@ Part of [9space](https://github.com/9space-os/9space): it lives in `tools/mcp`
 `tree/sys/src/build/host/guest/mcp.py` runs commands and reads files there over HTTP (one
 request each, instead of typing on the serial line). It is not on the install CD.
 
+## Packages
+
+Two packages are for other programs too: `rcexec` runs a command line in rc
+the way an agent's tool needs it (note group and name space of its own, a
+timeout that kills the group, output to a file so that a program left in
+the background cannot hold the call), and `plan9guide` is the text that
+describes Plan 9 to an agent. keen (`tools/keen`, 9space's coding agent)
+uses both.
+
 ## Build
 
     GOOS=plan9 GOARCH=amd64 ../../toolchain/go/go/bin/go build -o 9front-mcp .    # 386, arm64, riscv64 too
